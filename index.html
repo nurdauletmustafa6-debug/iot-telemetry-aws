@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensor Monitoring</title>
+<style>
+:root{--bg:#edf0f3;--paper:#f9fafb;--ink:#18242f;--mute:#566574;--line:#cfd6dd;--bad:#c93a28;--ok:#2b7a57;--acc:#2a5d8f}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif;padding:24px}
+.sheet{max-width:1240px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:6px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 28px;border-bottom:1px solid var(--line)}
+h1{font-size:24px;font-weight:650;letter-spacing:-.01em}
+h2{font-size:16px;font-weight:650;margin-bottom:10px}
+.hr{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+#status{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:15px}
+#dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+#dot.live{background:var(--ok);animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #2b7a5722}}
+@media(prefers-reduced-motion:reduce){#dot.live{animation:none}}
+#auth{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mute)}
+.stats{display:flex;border-bottom:1px solid var(--line)}
+.stats div{flex:1;padding:14px 28px;border-right:1px solid var(--line)}
+.stats div:last-child{border:0}
+.stats b{display:block;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.stats span{color:var(--mute);font-size:14px}
+#s-inc b{color:var(--bad)}
+.sys{display:flex;gap:28px;flex-wrap:wrap;align-items:center;padding:12px 28px;border-bottom:1px solid var(--line);font-size:15px}
+.sys span{display:inline-flex;gap:8px;align-items:center}
+.main{display:grid;grid-template-columns:1fr 360px}
+.chart{padding:20px 28px;border-right:1px solid var(--line);min-width:0}
+canvas{width:100%;display:block}
+#cv{height:300px}
+#legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:8px}
+#legend i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
+.inc{padding:20px 24px;max-height:420px;overflow:auto}
+#inc p{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+#inc em{font-style:normal;font-weight:600}
+#inc .o em{color:var(--bad)}
+#inc small,.empty,.sub,.off{color:var(--mute)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.dev{padding:20px 28px 28px;border-top:1px solid var(--line)}
+.devhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);font-size:15px;vertical-align:middle;white-space:nowrap}
+th{color:var(--mute);font-weight:500;font-size:14px}
+td.n{white-space:normal;min-width:170px}
+td.n small{display:block;color:var(--mute);font-size:13px}
+.flag{color:var(--bad);font-weight:600}.good{color:var(--ok)}
+button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:4px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.danger{color:var(--bad)}
+button.link,a.link{border:0;background:none;color:var(--acc);padding:0;text-decoration:underline;font-size:inherit;text-align:left}
+.acts{display:flex;gap:6px}
+form#add{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:6px;background:#fff}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+input{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--line);border-radius:4px;color:var(--ink);background:#fff}
+input.w{width:220px}input.s{width:110px}input.xs{width:72px;padding:4px 6px;font-size:14px}#pw{width:150px;padding:5px 8px;font-size:14px}
+.ed{display:inline-flex;gap:6px;align-items:center}
+#msg{font-size:14px;color:var(--mute);min-height:20px;margin-top:8px}
+.ov{position:fixed;inset:0;background:#18242f99;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:5}
+.ov[hidden]{display:none}
+.dlg{background:var(--paper);border-radius:6px;max-width:960px;width:100%;padding:24px 28px}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.dh h2{font-size:20px;margin:0}
+.rg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.rg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.dlg h3{font-size:14px;font-weight:600;color:var(--mute);margin:14px 0 4px}
+.dlg canvas{height:170px}
+@media(max-width:860px){body{padding:12px}.main{grid-template-columns:1fr}.chart{border-right:0;border-bottom:1px solid var(--line)}.stats{flex-wrap:wrap}.stats div{flex:1 1 50%}.stats b{font-size:22px}.stats div,.chart,.dev,header,.sys{padding-left:16px;padding-right:16px}input.w{width:100%}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header><h1>IoT Sensor Monitoring</h1><div class="hr"><div id="status"><span id="dot"></span><span id="st">Connecting…</span></div><div id="auth"></div></div></header>
+<div class="stats"><div><b id="n-dev">0</b><span>sensors online</span></div><div id="s-inc"><b id="n-inc">0</b><span>open incidents</span></div><div><b id="n-q">0</b><span>messages in queue</span></div><div><b id="n-bad">0</b><span>anomalies in window</span></div></div>
+<div class="sys" id="sys"></div>
+<div class="main">
+<section class="chart"><h2>Temperature, last 5 minutes, °C</h2><canvas id="cv"></canvas><div id="legend"></div></section>
+<section class="inc"><h2>Incident log</h2><div id="inc"></div></section>
+</div>
+<section class="dev">
+<div class="devhead"><h2>Sensors</h2><span class="sub">Click a sensor name to open its history. An email is sent for every new incident.</span></div>
+<div class="tw"><table><thead><tr><th>Sensor</th><th>Temperature</th><th>Battery</th><th>Thresholds</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+<form id="add" hidden>
+<label>Name<input class="w" name="name" required maxlength="60" placeholder="Pump P-3"></label>
+<label>Location<input class="w" name="location" maxlength="60" placeholder="Workshop 2"></label>
+<label>Max temperature, °C<input class="s" name="temp_max" type="number" min="30" max="120" value="70"></label>
+<label>Min battery, %<input class="s" name="battery_min" type="number" min="1" max="90" value="15"></label>
+<button class="primary" type="submit">Add sensor</button>
+</form>
+<div id="msg" role="status"></div>
+</section>
+</div>
+<div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="d-name">
+<div class="dh"><div><h2 id="d-name"></h2><span class="sub" id="d-sub"></span></div><button id="d-close">Close</button></div>
+<div class="rg" id="rg"><button data-m="15">15 minutes</button><button data-m="60">1 hour</button><button data-m="360">6 hours</button><button data-m="1440">24 hours</button><a class="link" id="d-csv" href="#" style="margin-left:auto">Download CSV</a></div>
+<div id="d-msg" class="sub"></div>
+<h3>Temperature, °C</h3><canvas id="c-t"></canvas>
+<h3>Humidity, %</h3><canvas id="c-h"></canvas>
+<h3>Battery, %</h3><canvas id="c-b"></canvas>
+</div></div>
+<script>
+const COL=["#2a5d8f","#2b7a57","#85509a","#b0710c","#2f8796","#7a6a2b","#9a4f6a","#4a6a9a"];
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const WHY={temp:"overheating",battery:"low battery"},why=a=>a.split(",").filter(Boolean).map(r=>WHY[r]||r).join(", ");
+const tm=t=>new Date(t).toLocaleTimeString("en-GB"),PROC={Enabled:"running",Disabled:"stopped",Enabling:"starting…",Disabling:"stopping…",Updating:"switching…"};
+let KEY="",busy=false,editing=null,J=null,DET=null;
+try{KEY=sessionStorage.getItem("k")||""}catch(e){}
+function plot(cv,series,o){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const L=36,B=H-(o.times?22:8),T=8,R=W-6,cl=v=>Math.min(Math.max(v,o.min),o.max),y=v=>B-(cl(v)-o.min)/(o.max-o.min)*(B-T),x=t=>L+(t-o.t0)/Math.max(1,o.t1-o.t0)*(R-L);
+  c.font="12px Segoe UI,system-ui,sans-serif";c.textBaseline="middle";c.lineWidth=1;
+  for(let v=o.min;v<=o.max;v+=o.step){c.strokeStyle="#dde2e7";c.beginPath();c.moveTo(L,y(v));c.lineTo(R,y(v));c.stroke();c.fillStyle="#566574";c.textAlign="right";c.fillText(v,L-8,y(v))}
+  if(o.limit!=null){c.strokeStyle="#c93a28";c.setLineDash([6,5]);c.beginPath();c.moveTo(L,y(o.limit));c.lineTo(R,y(o.limit));c.stroke();c.setLineDash([])}
+  if(o.times){c.fillStyle="#566574";c.textAlign="center";for(let i=0;i<=3;i++){const t=o.t0+(o.t1-o.t0)*i/3;c.textAlign=i==0?"left":i==3?"right":"center";c.fillText(new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}),L+(R-L)*i/3,H-8)}}
+  series.forEach(s=>{if(!s.pts.length)return;c.strokeStyle=s.color;c.lineWidth=2;c.beginPath();
+    s.pts.forEach((p,k)=>{k&&(!o.gap||p.ts-s.pts[k-1].ts<o.gap)?c.lineTo(x(p.ts),y(p[o.f])):c.moveTo(x(p.ts),y(p[o.f]))});c.stroke();
+    if(o.flag){c.fillStyle="#c93a28";s.pts.forEach(p=>{if(p.anomaly&&p.anomaly.includes(o.flag)){c.beginPath();c.arc(x(p.ts),y(p[o.f]),4.5,0,7);c.fill()}})}});
+}
+function renderAuth(){
+  $("auth").innerHTML=KEY?'Administrator <button id="out">Log out</button>':'<input id="pw" type="password" placeholder="Password" aria-label="Administrator password"><button id="in">Log in</button>';
+  $("add").hidden=!KEY;
+}
+function render(j){
+  J=j;const devs=j.devices.sort((a,b)=>a.device_id<b.device_id?-1:1),ids=devs.map(d=>d.device_id),known=new Set(ids),S=j.system;
+  const items=j.items.filter(p=>known.has(p.device_id)),by={};items.forEach(p=>(by[p.device_id]=by[p.device_id]||[]).push(p));
+  const lastOf=d=>by[d]?by[d][by[d].length-1]:null,online=ids.filter(d=>lastOf(d)&&j.now-lastOf(d).ts<15000);
+  $("dot").className=online.length?"live":"";
+  $("st").textContent=online.length?"Data is flowing":!S.stream?"Sensor stream stopped":S.processing!=="Enabled"?"Processing stopped":"Waiting for data…";
+  $("n-dev").textContent=online.length+" of "+ids.length;$("n-q").textContent=S.queue;
+  $("n-bad").textContent=items.filter(p=>p.anomaly).length;$("n-inc").textContent=j.incidents.filter(i=>i.status==="open").length;
+  $("sys").innerHTML=`<span>Sensor stream: <b>${S.stream?"running":"stopped"}</b>${KEY?`<button data-s="stream" data-v="${S.stream?0:1}">${S.stream?"Stop":"Start"}</button>`:""}</span>`+
+    `<span>Processing: <b>${PROC[S.processing]||S.processing}</b>${KEY&&/abled$/.test(S.processing)?`<button data-s="processing" data-v="${S.processing==="Enabled"?0:1}">${S.processing==="Enabled"?"Stop":"Start"}</button>`:""}</span>`+
+    `<a class="link" href="/api/export?minutes=60">Download CSV (last hour)</a>${KEY?"":'<span class="sub">Log in to control the system</span>'}`;
+  const name=d=>{const x=devs.find(v=>v.device_id===d);return x?x.name:d};
+  $("legend").innerHTML=ids.map((d,i)=>`<span><i style="background:${COL[i%COL.length]}"></i>${esc(name(d))}</span>`).join("");
+  $("inc").innerHTML=j.incidents.length?j.incidents.map(i=>{const [ts,dev]=i.sk.split("#"),o=i.status==="open";
+    return `<p class="${o?"o":""}"><em>${esc(i.name)}</em> — ${why(i.reasons)}<br><small>${i.temp} °C · battery ${i.battery}% · ${new Date(i.at).toLocaleString("en-GB")}</small>
+    <span class="row">${o?'<span class="flag">Open</span>'+(KEY?`<button data-ack="${ts}/${dev}">Acknowledge</button>`:""):`<span class="good">Acknowledged at ${tm(i.ack_at)}</span>`}</span></p>`}).join(""):'<p class="empty">No incidents.</p>';
+  if(!busy&&!editing)$("rows").innerHTML=devs.length?devs.map(d=>{
+    const p=lastOf(d.device_id),on=online.includes(d.device_id),act=d.active!==false,low=p&&p.battery<d.battery_min;
+    const state=!act?'<span class="off">Paused</span>':!on?'<span class="off">No data</span>':p.anomaly?`<span class="flag">${why(p.anomaly)}</span>`:'<span class="good">Normal</span>';
+    const acts=KEY?`<div class="acts"><button data-a="toggle" data-id="${d.device_id}" data-v="${act?0:1}">${act?"Pause":"Start"}</button><button data-a="overheat" data-id="${d.device_id}" ${act?"":"disabled"}>Overheat</button><button data-a="${low?"recharge":"lowbattery"}" data-id="${d.device_id}" ${act?"":"disabled"}>${low?"Replace battery":"Drain battery"}</button><button class="danger" data-a="delete" data-id="${d.device_id}" data-n="${esc(d.name)}">Delete</button></div>`:'<span class="off">—</span>';
+    return `<tr><td class="n"><button class="link" data-a="open" data-id="${d.device_id}">${esc(d.name)}</button><small>${esc(d.device_id)} · ${esc(d.location)}</small></td><td>${p&&on?p.temp+" °C":"—"}</td><td>${p&&on?p.battery+"%":"—"}</td>
+    <td>up to ${d.temp_max} °C, from ${d.battery_min}%${KEY?`<button class="link" style="margin-left:6px" data-a="edit" data-id="${d.device_id}" data-t="${d.temp_max}" data-b="${d.battery_min}">Edit</button>`:""}</td><td>${state}</td><td>${acts}</td></tr>`}).join(""):'<tr><td colspan="6" class="empty">No sensors.</td></tr>';
+  plot($("cv"),ids.map((d,i)=>({pts:(by[d]||[]).filter(p=>p.ts>=j.now-300000),color:COL[i%COL.length]})),{f:"temp",min:40,max:100,step:10,flag:"temp",gap:20000,t0:j.now-300000,t1:j.now});
+}
+async function api(path,method,body){
+  const h={"Content-Type":"application/json"};if(KEY)h["x-admin-key"]=KEY;
+  const r=await fetch(path,{method,headers:h,body:body&&JSON.stringify(body)});const j=await r.json();
+  if(r.status===401&&KEY&&path!=="/api/login"){KEY="";try{sessionStorage.removeItem("k")}catch(e){}renderAuth()}
+  if(!r.ok)throw new Error(j.error||"Error "+r.status);return j}
+const say=t=>{$("msg").textContent=t};
+async function login(){const pw=$("pw").value;if(!pw)return;KEY=pw;
+  try{await api("/api/login","POST",{});try{sessionStorage.setItem("k",pw)}catch(e){}say("Logged in as administrator.")}
+  catch(e){KEY="";say(e.message)}renderAuth();tick()}
+$("auth").addEventListener("click",e=>{if(e.target.id==="in")login();if(e.target.id==="out"){KEY="";try{sessionStorage.removeItem("k")}catch(e){}renderAuth();say("Logged out.");tick()}});
+$("auth").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pw")login()});
+$("sys").addEventListener("click",async e=>{const b=e.target.closest("button[data-s]");if(!b)return;b.disabled=true;
+  try{await api("/api/system","POST",{[b.dataset.s]:b.dataset.v==="1"});say(b.dataset.s==="stream"?(b.dataset.v==="1"?"Sensor stream started. Data will arrive within a minute.":"Sensor stream stopped."):(b.dataset.v==="1"?"Processing is starting, queued messages will be processed.":"Processing is stopping, messages will accumulate in the queue."))}catch(err){say(err.message)}tick()});
+$("inc").addEventListener("click",async e=>{const b=e.target.closest("button[data-ack]");if(!b)return;b.disabled=true;
+  try{await api("/api/incidents/"+b.dataset.ack,"PATCH",{});say("Incident acknowledged.")}catch(err){say(err.message)}tick()});
+$("rows").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;const id=b.dataset.id,a=b.dataset.a;
+  if(a==="open"){openDet(id,60);return}
+  if(a==="edit"){editing=id;const td=b.closest("td");td.innerHTML=`<span class="ed"><input class="xs" type="number" min="30" max="120" value="${b.dataset.t}" aria-label="Max temperature"> °C <input class="xs" type="number" min="1" max="90" value="${b.dataset.b}" aria-label="Min battery"> % <button class="primary" data-a="save" data-id="${id}">Save</button><button data-a="cancel">Cancel</button></span>`;td.querySelector("input").focus();return}
+  if(a==="cancel"){editing=null;tick();return}
+  try{busy=true;b.disabled=true;
+    if(a==="delete"){if(!confirm("Delete sensor \u201c"+b.dataset.n+"\u201d?"))return;await api("/api/devices/"+id,"DELETE");say("Sensor "+id+" deleted.")}
+    else if(a==="save"){const[t,bt]=b.parentNode.querySelectorAll("input");await api("/api/devices/"+id,"PATCH",{temp_max:+t.value,battery_min:+bt.value});editing=null;say("Thresholds for "+id+" updated: up to "+t.value+" °C, from "+bt.value+"%.")}
+    else if(a==="toggle"){await api("/api/devices/"+id,"PATCH",{active:b.dataset.v==="1"});say(b.dataset.v==="1"?"Sensor "+id+" started.":"Sensor "+id+" paused.")}
+    else{await api("/api/devices/"+id,"PATCH",{action:a});say({overheat:"Overheating sent to "+id+". An email will arrive within a minute.",lowbattery:"Battery of "+id+" drained. An email will arrive within a minute.",recharge:"Battery of "+id+" replaced."}[a])}
+  }catch(err){say(err.message)}finally{busy=false;tick()}
+});
+$("add").addEventListener("submit",async e=>{
+  e.preventDefault();const f=new FormData(e.target);
+  try{const d=await api("/api/devices","POST",Object.fromEntries(f));say("Added sensor "+d.name+" ("+d.device_id+"). Data will appear within a minute.");e.target.reset()}catch(err){say(err.message)}
+  tick();
+});
+async function loadDet(){
+  if(!DET)return;const {id,m}=DET,d=J&&J.devices.find(v=>v.device_id===id);if(!d)return;
+  $("d-name").textContent=d.name;$("d-sub").textContent=d.device_id+" · "+d.location+" · thresholds: up to "+d.temp_max+" °C, from "+d.battery_min+"%";
+  $("rg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m===m));
+  $("d-csv").href="/api/export?device="+id+"&minutes="+m;
+  try{const r=await api("/api/history?device="+id+"&minutes="+m);if(!DET||DET.id!==id||DET.m!==m)return;const p=r.points,now=Date.now(),o={t0:now-m*60000,t1:now,times:true,gap:Math.max(20000,m*600)};
+    $("d-msg").textContent=p.length?"":"No data for this period.";
+    plot($("c-t"),[{pts:p,color:"#2a5d8f"}],{...o,f:"temp",min:40,max:100,step:20,limit:+d.temp_max,flag:"temp"});
+    plot($("c-h"),[{pts:p,color:"#2f8796"}],{...o,f:"humidity",min:30,max:50,step:5});
+    plot($("c-b"),[{pts:p,color:"#2b7a57"}],{...o,f:"battery",min:0,max:100,step:25,limit:+d.battery_min,flag:"battery"});
+  }catch(e){$("d-msg").textContent=e.message}
+}
+function openDet(id,m){DET={id,m};$("ov").hidden=false;$("d-close").focus();loadDet()}
+function closeDet(){DET=null;$("ov").hidden=true}
+$("rg").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&DET){DET.m=+b.dataset.m;loadDet()}});
+$("d-close").addEventListener("click",closeDet);
+$("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeDet()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&DET)closeDet()});
+async function tick(){try{render(await api("/api"))}catch(e){$("dot").className="";$("st").textContent="No connection to the API"}}
+renderAuth();tick();setInterval(tick,3000);setInterval(loadDet,10000);addEventListener("resize",()=>{tick();loadDet()});
+</script>
+</body>
+</html>
